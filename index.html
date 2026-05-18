@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>評価スケール・ツール</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #F8F9FA;
+            color: #1A202C;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+        .btn-hover {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-hover:active {
+            transform: scale(0.96);
+        }
+        .header-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+        .rich-textarea {
+            min-height: 250px;
+            resize: vertical;
+        }
+        /* Modal - Higher Z-index and explicit display flex when active */
+        #modal-overlay {
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999; /* Highest priority */
+            position: fixed;
+            inset: 0;
+        }
+        #modal-content {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        #modal-content img {
+            max-width: 95vw;
+            max-height: 90vh;
+            object-fit: contain;
+            border-radius: 8px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        #modal-content iframe {
+            width: 90vw;
+            height: 85vh;
+            border-radius: 12px;
+            background: white;
+        }
+        .file-badge {
+            background: rgba(49, 130, 206, 0.1);
+            color: #3182CE;
+            padding: 2px 10px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .home-menu-card {
+            transition: all 0.3s ease;
+        }
+        .home-menu-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        .file-preview-item {
+            cursor: zoom-in;
+            transition: transform 0.2s;
+        }
+        .file-preview-item:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-[100] bg-white/80 backdrop-blur-md border-b border-gray-200 header-shadow">
+        <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+            <h1 id="app-title-btn" class="text-xl font-extrabold text-slate-800 flex items-center gap-2 cursor-pointer hover:text-blue-600 transition-colors">
+                <i data-lucide="clipboard-check" class="text-blue-600"></i>
+                <span>評価スケール・ツール</span>
+            </h1>
+            <div id="header-actions" class="flex items-center gap-3">
+                <div id="header-editor-actions" class="hidden flex items-center gap-2">
+                    <button onclick="switchView(views.HOME)" class="px-3 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors">キャンセル</button>
+                    <button onclick="saveMemo()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-1 transition-all">
+                        <i data-lucide="check" class="w-4 h-4"></i>
+                        保存
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto p-4 pb-36">
+        
+        <!-- Home View -->
+        <div id="home-view" class="space-y-8 py-4">
+            <div class="text-center space-y-2">
+                <h2 class="text-3xl font-bold text-slate-800">こんにちは</h2>
+                <p class="text-slate-500">本日の評価やメモを管理しましょう</p>
+            </div>
+
+            <!-- Home Search -->
+            <div class="relative group">
+                <i data-lucide="search" class="absolute left-5 top-1/2 -translate-y-1/2 text-slate-400 w-6 h-6 group-focus-within:text-blue-500 transition-colors"></i>
+                <input type="text" id="home-search-input" placeholder="タイトルや内容を今すぐ検索..." class="w-full h-16 pl-14 pr-6 rounded-[2rem] border-2 border-transparent shadow-md focus:border-blue-400 focus:ring-0 outline-none text-lg transition-all bg-white">
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <button onclick="switchView(views.EDITOR); resetEditor();" class="home-menu-card glass-card p-8 rounded-[2.5rem] flex flex-col items-center text-center gap-4 group">
+                    <div class="w-16 h-16 bg-blue-500 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-blue-200 group-hover:scale-110 transition-transform">
+                        <i data-lucide="plus" class="w-8 h-8"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold text-slate-800">新規メモ作成</h3>
+                        <p class="text-sm text-slate-500 mt-1">新しい評価結果を入力する</p>
+                    </div>
+                </button>
+
+                <button onclick="switchView(views.LIST);" class="home-menu-card glass-card p-8 rounded-[2.5rem] flex flex-col items-center text-center gap-4 group">
+                    <div class="w-16 h-16 bg-emerald-500 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-200 group-hover:scale-110 transition-transform">
+                        <i data-lucide="list" class="w-8 h-8"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold text-slate-800">メモ一覧を見る</h3>
+                        <p class="text-sm text-slate-500 mt-1">過去の評価を検索・閲覧する</p>
+                    </div>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex items-center justify-between px-2">
+                    <h3 class="font-bold text-slate-700 flex items-center gap-2">
+                        <i data-lucide="clock" class="w-4 h-4"></i> 最近のメモ
+                    </h3>
+                    <span id="memo-count" class="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full">0件のメモ</span>
+                </div>
+                <div id="recent-memos" class="grid grid-cols-1 gap-4"></div>
+            </div>
+        </div>
+
+        <!-- Editor View -->
+        <div id="editor-view" class="space-y-6 hidden">
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="text-lg font-bold text-slate-700 flex items-center gap-2" id="editor-title">新規メモ作成</h2>
+                <button onclick="switchView(views.HOME)" class="text-sm text-slate-500 font-medium hover:text-slate-800">キャンセル</button>
+            </div>
+
+            <div class="glass-card rounded-[2rem] p-6 shadow-sm space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="space-y-1.5">
+                        <label class="text-sm font-bold text-slate-600">日付</label>
+                        <input type="date" id="memo-date" class="w-full h-14 px-4 rounded-2xl border border-gray-200 focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-sm font-bold text-slate-600">タイトル</label>
+                        <input type="text" id="memo-title" placeholder="例: 認知機能評価 (MMSE)" class="w-full h-14 px-4 rounded-2xl border border-gray-200 focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="text-sm font-bold text-slate-600">概要</label>
+                    <textarea id="memo-summary" rows="2" placeholder="対象者、目的などを簡潔に記入" class="w-full px-4 py-3 rounded-2xl border border-gray-200 focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="text-sm font-bold text-slate-600">本文 (詳細内容)</label>
+                    <textarea id="memo-body" class="rich-textarea w-full px-4 py-4 rounded-2xl border border-gray-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="詳細な結果やメモを記入"></textarea>
+                </div>
+
+                <div class="space-y-3">
+                    <label class="text-sm font-bold text-slate-600">添付ファイル (クリックで全画面表示)</label>
+                    <div id="drop-zone" class="file-drop-zone border-2 border-dashed border-gray-300 rounded-[2rem] p-10 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors">
+                        <input type="file" id="file-input" multiple accept="image/*,.pdf" class="hidden">
+                        <div class="flex flex-col items-center gap-3 text-slate-400">
+                            <i data-lucide="upload-cloud" class="w-12 h-12"></i>
+                            <p class="font-bold">ファイルをドラッグ＆ドロップ、またはクリック</p>
+                        </div>
+                    </div>
+                    <div id="file-list" class="flex flex-wrap gap-4 pt-2"></div>
+                </div>
+            </div>
+
+            <div class="fixed bottom-0 left-0 right-0 p-4 bg-white/95 backdrop-blur-md border-t border-gray-200 z-[500] md:relative md:bottom-0 md:p-0 md:bg-transparent md:backdrop-blur-none md:border-none md:z-auto shadow-[0_-4px_16px_rgba(0,0,0,0.08)] md:shadow-none">
+                <button id="save-btn" type="button" onclick="saveMemo()" class="w-full h-14 bg-slate-900 hover:bg-black text-white font-bold rounded-2xl shadow-lg flex items-center justify-center gap-2 btn-hover cursor-pointer relative z-[501]">
+                    <i data-lucide="check" class="w-6 h-6"></i>
+                    <span>保存して完了</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- List View -->
+        <div id="list-view" class="space-y-6 hidden">
+            <div class="sticky top-16 z-[90] bg-[#F8F9FA]/90 backdrop-blur-sm py-4">
+                <div class="relative">
+                    <i data-lucide="search" class="absolute left-5 top-1/2 -translate-y-1/2 text-slate-400 w-6 h-6"></i>
+                    <input type="text" id="search-input" placeholder="タイトル、内容、日付などから検索..." class="w-full h-16 pl-14 pr-6 rounded-[2rem] border-none shadow-sm focus:ring-2 focus:ring-blue-500 outline-none text-lg">
+                </div>
+            </div>
+            <div id="memo-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6 pb-20"></div>
+            <div id="empty-state" class="hidden flex flex-col items-center justify-center py-24 text-slate-400 space-y-4">
+                <i data-lucide="search-x" class="w-20 h-20 opacity-20"></i>
+                <p class="text-lg font-medium">該当するメモが見つかりません</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Overlay -->
+    <div id="modal-overlay">
+        <button id="close-modal" class="absolute top-6 right-6 text-white bg-white/10 hover:bg-white/20 p-4 rounded-full transition-colors z-[10001]">
+            <i data-lucide="x" class="w-8 h-8"></i>
+        </button>
+        <div id="modal-content" onclick="event.stopPropagation()"></div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 px-8 py-4 bg-slate-900 text-white rounded-full text-sm font-bold shadow-2xl opacity-0 -translate-y-10 transition-all duration-300 pointer-events-none z-[9999]">
+        保存しました
+    </div>
+
+    <script>
+        // --- State ---
+        let memos = JSON.parse(localStorage.getItem('eval_memos') || '[]');
+        let currentEditingId = null;
+        let attachedFiles = [];
+        const views = { HOME: 'home', EDITOR: 'editor', LIST: 'list' };
+        let currentView = views.HOME;
+
+        // --- DOM ---
+        const homeView = document.getElementById('home-view');
+        const editorView = document.getElementById('editor-view');
+        const listView = document.getElementById('list-view');
+        const memoDate = document.getElementById('memo-date');
+        const memoTitle = document.getElementById('memo-title');
+        const memoSummary = document.getElementById('memo-summary');
+        const memoBody = document.getElementById('memo-body');
+        const fileList = document.getElementById('file-list');
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const saveBtn = document.getElementById('save-btn');
+        const memoGrid = document.getElementById('memo-grid');
+        const recentMemos = document.getElementById('recent-memos');
+        const searchInput = document.getElementById('search-input');
+        const homeSearchInput = document.getElementById('home-search-input');
+        const emptyState = document.getElementById('empty-state');
+        const toast = document.getElementById('toast');
+        const editorTitleLabel = document.getElementById('editor-title');
+        const modalOverlay = document.getElementById('modal-overlay');
+        const modalContent = document.getElementById('modal-content');
+        const closeModal = document.getElementById('close-modal');
+        const appTitleBtn = document.getElementById('app-title-btn');
+        const memoCountLabel = document.getElementById('memo-count');
+        const headerEditorActions = document.getElementById('header-editor-actions');
+
+        // --- Init ---
+        function init() {
+            lucide.createIcons();
+            const urlParams = new URLSearchParams(window.location.search);
+            const v = urlParams.get('view');
+            const id = urlParams.get('id');
+
+            if (v === 'list') switchView(views.LIST);
+            else if (id) { switchView(views.EDITOR); loadMemo(id); }
+            else switchView(views.HOME);
+
+            if (!memoDate.value) memoDate.valueAsDate = new Date();
+
+            window.addEventListener('storage', (e) => {
+                if (e.key === 'eval_memos') {
+                    memos = JSON.parse(e.newValue || '[]');
+                    refreshDisplay();
+                }
+            });
+
+            [memoTitle, memoSummary, memoBody, memoDate].forEach(el => {
+                el.addEventListener('input', debounce(saveDraft, 1000));
+            });
+            
+            modalOverlay.onclick = closeFullscreen;
+        }
+
+        // --- View Logic ---
+        function switchView(view) {
+            currentView = view;
+            [homeView, editorView, listView].forEach(v => v.classList.add('hidden'));
+            if (headerEditorActions) {
+                if (view === views.EDITOR) headerEditorActions.classList.remove('hidden');
+                else headerEditorActions.classList.add('hidden');
+            }
+            if (view === views.HOME) { homeView.classList.remove('hidden'); renderHome(); }
+            else if (view === views.EDITOR) { editorView.classList.remove('hidden'); }
+            else { listView.classList.remove('hidden'); renderList(); }
+            window.scrollTo(0, 0);
+        }
+
+        appTitleBtn.onclick = () => switchView(views.HOME);
+
+        // --- Home Logic ---
+        function renderHome() {
+            memoCountLabel.innerText = `${memos.length}件のメモ`;
+            recentMemos.innerHTML = '';
+            if (memos.length === 0) {
+                recentMemos.innerHTML = `<p class="text-center py-10 text-slate-400 text-sm">メモがまだありません。新規作成から始めましょう。</p>`;
+                return;
+            }
+            memos.slice(0, 3).forEach(memo => {
+                recentMemos.appendChild(createMemoCard(memo));
+            });
+            lucide.createIcons();
+        }
+
+        // --- Memo Core ---
+        function resetEditor() {
+            currentEditingId = null;
+            memoTitle.value = ''; memoSummary.value = ''; memoBody.value = '';
+            memoDate.valueAsDate = new Date(); attachedFiles = [];
+            renderFiles();
+            editorTitleLabel.innerText = "新規メモ作成";
+            localStorage.removeItem('eval_memo_draft');
+        }
+
+        function loadMemo(id) {
+            const memo = memos.find(m => m.id === id);
+            if (!memo) return;
+            currentEditingId = id;
+            memoTitle.value = memo.title || '';
+            memoSummary.value = memo.summary || '';
+            memoBody.value = memo.body || '';
+            memoDate.value = memo.date || '';
+            attachedFiles = memo.files || [];
+            renderFiles();
+            editorTitleLabel.innerText = "メモの編集";
+        }
+
+        function saveMemo() {
+            let title = memoTitle.value.trim();
+            if (!title) {
+                const dateStr = memoDate.value || new Date().toISOString().split('T')[0];
+                title = `無題のメモ (${dateStr})`;
+                memoTitle.value = title;
+            }
+            const memoData = {
+                id: currentEditingId || Date.now().toString(),
+                title: title, summary: memoSummary.value, body: memoBody.value,
+                date: memoDate.value, files: attachedFiles, updatedAt: new Date().toISOString()
+            };
+            if (currentEditingId) memos = memos.map(m => m.id === currentEditingId ? memoData : m);
+            else memos.unshift(memoData);
+            localStorage.setItem('eval_memos', JSON.stringify(memos));
+            localStorage.removeItem('eval_memo_draft');
+            showToast("保存しました");
+            switchView(views.HOME);
+        }
+
+        function saveDraft() {
+            if (currentEditingId) return;
+            const draft = { title: memoTitle.value, summary: memoSummary.value, body: memoBody.value, date: memoDate.value, files: attachedFiles };
+            localStorage.setItem('eval_memo_draft', JSON.stringify(draft));
+        }
+
+        // --- Files ---
+        function handleFiles(files) {
+            Array.from(files).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    attachedFiles.push({ id: Math.random().toString(36).substr(2, 9), name: file.name, type: file.type, data: e.target.result });
+                    renderFiles();
+                    saveDraft();
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function renderFiles() {
+            fileList.innerHTML = '';
+            attachedFiles.forEach(file => {
+                const isImage = file.type.startsWith('image/');
+                const div = document.createElement('div');
+                div.className = "relative group w-32 h-32 rounded-3xl border-2 border-slate-100 overflow-hidden bg-white shadow-sm file-preview-item";
+                div.onclick = (e) => { e.stopPropagation(); openFullscreen(file); };
+                
+                if (isImage) div.innerHTML = `<img src="${file.data}" class="w-full h-full object-cover">`;
+                else div.innerHTML = `<div class="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-slate-50"><i data-lucide="file-text" class="text-red-500 w-10 h-10 mb-2"></i><span class="text-[10px] font-bold truncate w-full text-slate-600">${file.name}</span></div>`;
+                
+                const delBtn = document.createElement('button');
+                delBtn.className = "absolute top-2 right-2 bg-black/60 text-white p-1.5 rounded-full hover:bg-red-500 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all z-10";
+                delBtn.innerHTML = `<i data-lucide="x" class="w-3 h-3"></i>`;
+                delBtn.onclick = (e) => { e.stopPropagation(); attachedFiles = attachedFiles.filter(f => f.id !== file.id); renderFiles(); saveDraft(); };
+                
+                div.appendChild(delBtn);
+                fileList.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        function openFullscreen(file) {
+            modalContent.innerHTML = '';
+            if (file.type.startsWith('image/')) {
+                const img = document.createElement('img');
+                img.src = file.data;
+                modalContent.appendChild(img);
+            } else if (file.type === 'application/pdf') {
+                const iframe = document.createElement('iframe');
+                iframe.src = file.data;
+                modalContent.appendChild(iframe);
+            }
+            modalOverlay.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+            lucide.createIcons();
+        }
+
+        function closeFullscreen() {
+            modalOverlay.style.display = 'none';
+            document.body.style.overflow = '';
+        }
+        closeModal.onclick = closeFullscreen;
+
+        // --- List & Card ---
+        function renderList() {
+            const query = searchInput.value.toLowerCase().trim();
+            const filtered = memos.filter(m => 
+                (m.title || "").toLowerCase().includes(query) || (m.summary || "").toLowerCase().includes(query) ||
+                (m.body || "").toLowerCase().includes(query) || (m.date || "").includes(query)
+            );
+            memoGrid.innerHTML = '';
+            if (filtered.length === 0) emptyState.classList.remove('hidden');
+            else { emptyState.classList.add('hidden'); filtered.forEach(m => memoGrid.appendChild(createMemoCard(m))); }
+            lucide.createIcons();
+        }
+
+        function createMemoCard(memo) {
+            const fileCount = (memo.files || []).length;
+            const card = document.createElement('div');
+            card.className = "glass-card p-6 rounded-[2rem] shadow-sm hover:shadow-xl transition-all cursor-pointer border-2 border-transparent hover:border-blue-400 group flex flex-col";
+            card.onclick = () => { loadMemo(memo.id); switchView(views.EDITOR); };
+
+            let previews = "";
+            if (fileCount > 0) {
+                previews = `<div class="flex gap-2 mt-4">`;
+                memo.files.slice(0, 4).forEach(f => {
+                    const previewDiv = document.createElement('div');
+                    previewDiv.className = "w-12 h-12 rounded-xl border border-slate-100 overflow-hidden bg-slate-50 flex items-center justify-center hover:scale-110 transition-transform cursor-zoom-in";
+                    previewDiv.onclick = (e) => { e.stopPropagation(); openFullscreen(f); };
+                    if (f.type.startsWith('image/')) previewDiv.innerHTML = `<img src="${f.data}" class="w-full h-full object-cover">`;
+                    else previewDiv.innerHTML = `<i data-lucide="file-text" class="w-6 h-6 text-red-400"></i>`;
+                    previews += previewDiv.outerHTML;
+                    // Note: outerHTML loses event listeners, so we must re-attach or use a different approach.
+                    // Let's re-attach listeners after rendering the card.
+                });
+                if (fileCount > 4) previews += `<div class="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 font-bold text-[10px]">+${fileCount - 4}</div>`;
+                previews += `</div>`;
+            }
+
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <span class="text-[10px] font-extrabold text-slate-400 tracking-widest">${memo.date}</span>
+                    ${fileCount > 0 ? `<span class="file-badge"><i data-lucide="paperclip" class="w-3 h-3 inline mr-1"></i>${fileCount}</span>` : ''}
+                </div>
+                <h3 class="text-lg font-bold text-slate-800 mb-1 group-hover:text-blue-600 transition-colors">${memo.title}</h3>
+                <p class="text-sm text-slate-500 line-clamp-2 flex-grow">${memo.summary || '概要なし'}</p>
+                <div class="file-previews-container">${previews}</div>
+            `;
+
+            // Re-attach listeners for previews in the card
+            const pContainers = card.querySelectorAll('.file-previews-container > div');
+            pContainers.forEach((p, idx) => {
+                if (idx < 4) {
+                    p.onclick = (e) => { e.stopPropagation(); openFullscreen(memo.files[idx]); };
+                }
+            });
+
+            return card;
+        }
+
+        function refreshDisplay() {
+            if (currentView === views.HOME) renderHome();
+            else if (currentView === views.LIST) renderList();
+        }
+
+        // --- Helpers ---
+        function showToast(msg, isError = false) {
+            toast.innerText = msg;
+            toast.classList.remove('bg-slate-900', 'bg-red-500');
+            toast.classList.add(isError ? 'bg-red-500' : 'bg-slate-900');
+            toast.style.opacity = '1'; toast.style.transform = 'translate(-50%, 0)';
+            setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translate(-50%, -20px)'; }, 2500);
+        }
+
+        function debounce(func, wait) {
+            let timeout;
+            return function(...args) { clearTimeout(timeout); timeout = setTimeout(() => func.apply(this, args), wait); };
+        }
+
+        saveBtn.onclick = saveMemo;
+        searchInput.oninput = renderList;
+        homeSearchInput.oninput = (e) => {
+            const val = e.target.value;
+            switchView(views.LIST);
+            searchInput.value = val;
+            renderList();
+            searchInput.focus();
+            homeSearchInput.value = '';
+        };
+
+        // ファイル選択エリアのイベントを修正
+        dropZone.onclick = () => fileInput.click();
+        fileInput.onchange = (e) => handleFiles(e.target.files);
+        dropZone.ondragover = (e) => { 
+            e.preventDefault(); 
+            dropZone.classList.add('bg-blue-50', 'border-blue-400'); 
+        };
+        dropZone.ondragleave = () => { 
+            dropZone.classList.remove('bg-blue-50', 'border-blue-400'); 
+        };
+        dropZone.ondrop = (e) => { 
+            e.preventDefault(); 
+            dropZone.classList.remove('bg-blue-50', 'border-blue-400'); 
+            handleFiles(e.dataTransfer.files); 
+        };
+
+        init();
+    </script>
+</body>
+</html>
